@@ -154,7 +154,7 @@ DeerFlow 仓库：**核心代码零改动**，只新增 `proto/` 目录。
 | 1 | `.venv/bin/python -m pytest tests/unit/jiuwen_memory_adapter/deerflow -q -o addopts=""`（openJiuwen，未装 DeerFlow，使用桩契约） | **68 passed, 1 skipped**（跳过的是需要真实 DeerFlow 的用例） |
 | 2 | `/home/user/venv-cross/bin/python -m pytest tests/unit/jiuwen_memory_adapter/deerflow -q -o addopts=""`（交叉环境，真实 DeerFlow 契约） | **69 passed** |
 | 3 | `.venv/bin/python -m pytest tests/unit/api/test_access_api_boundary.py tests/unit/jiuwen_memory_adapter tests/unit/jiuwen_memory_entry/local -q -o addopts=""`（openJiuwen，含 API 访问边界检查） | **1135 passed, 3 skipped** |
-| 4 | `.venv/bin/python -m pytest tests/unit -q -o addopts=""`（openJiuwen 全量单测） | **{{JW_FULL}}** |
+| 4 | `.venv/bin/python -m pytest tests/unit -q -o addopts=""`（openJiuwen 全量单测） | **11506 passed, 30 skipped（337 s，exit 0）** |
 | 5 | `cd backend && PYTHONPATH=. /home/user/venv-cross/bin/python -W ignore ../proto/e2e/e2e_deerflow_jiuwen.py`（真实服务加真实 DeerFlow 组件） | **SUMMARY: 21 passed, 0 failed** |
 | 6 | `cd backend && .venv/bin/python -m pytest tests -q -k "memory or deermem or mem0 or honcho or openviking"`（DeerFlow 记忆相关套件，`upstream/main` 基点） | **3331 passed, 63 skipped, 45106 deselected**。与改动前的基线完全一致，符合「核心零改动」 |
 | 7 | `ruff check` 和 `ruff format --check`，openJiuwen 配置（ruff 0.17.7），检查适配器和测试 | All checks passed；7 files already formatted |

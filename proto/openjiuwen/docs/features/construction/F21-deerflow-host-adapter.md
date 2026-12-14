@@ -7,7 +7,7 @@
 | 日期 | 2026-12-14 |
 | 状态 | 原型，供 #817 范围讨论；未合入 |
 | 影响范围 | jiuwen_memory_adapter/deerflow/{__init__,manager}.py，tests/unit/jiuwen_memory_adapter/deerflow/ |
-| 测试基线 | 适配器单测：本仓环境 68 passed、1 skipped（真实 DeerFlow 契约用例跳过）；同时装有 DeerFlow 的环境 69 passed。`tests/unit` 全量 {{JW_FULL}}。本机服务端到端 21 项检查全部通过（本地离线模型配置，见「验证」）。逐处去掉防护的 16 个变异全部被测试抓住 |
+| 测试基线 | 适配器单测：本仓环境 68 passed、1 skipped（真实 DeerFlow 契约用例跳过）；同时装有 DeerFlow 的环境 69 passed。`tests/unit` 全量 11506 passed, 30 skipped（337 s，exit 0）。本机服务端到端 21 项检查全部通过（本地离线模型配置，见「验证」）。逐处去掉防护的 16 个变异全部被测试抓住 |
 | Refs | #817（需求 1） |
 
 ## 背景
