@@ -144,7 +144,73 @@ DeerFlow 仓库：**核心代码零改动**，只新增 `proto/` 目录。
 
 ## 7. 验证（真实命令与数字）
 
-{{VALIDATION}}
+所有命令都在本环境中实际执行过。`manager.py` 最终版本的 sha256 为
+`6d257648782d22a03c918763101a4c0cc74e8ada6e0ec2129d6557a9b3ec3700`，与 `proto/openjiuwen/` 中的副本一致。
+
+### 7.1 最终结果（最终代码）
+
+| # | 命令（工作目录） | 结果 |
+|---|---|---|
+| 1 | `.venv/bin/python -m pytest tests/unit/jiuwen_memory_adapter/deerflow -q -o addopts=""`（openJiuwen，未装 DeerFlow，使用桩契约） | **68 passed, 1 skipped**（跳过的是需要真实 DeerFlow 的用例） |
+| 2 | `/home/user/venv-cross/bin/python -m pytest tests/unit/jiuwen_memory_adapter/deerflow -q -o addopts=""`（交叉环境，真实 DeerFlow 契约） | **69 passed** |
+| 3 | `.venv/bin/python -m pytest tests/unit/api/test_access_api_boundary.py tests/unit/jiuwen_memory_adapter tests/unit/jiuwen_memory_entry/local -q -o addopts=""`（openJiuwen，含 API 访问边界检查） | **1135 passed, 3 skipped** |
+| 4 | `.venv/bin/python -m pytest tests/unit -q -o addopts=""`（openJiuwen 全量单测） | **{{JW_FULL}}** |
+| 5 | `cd backend && PYTHONPATH=. /home/user/venv-cross/bin/python -W ignore ../proto/e2e/e2e_deerflow_jiuwen.py`（真实服务加真实 DeerFlow 组件） | **SUMMARY: 21 passed, 0 failed** |
+| 6 | `cd backend && .venv/bin/python -m pytest tests -q -k "memory or deermem or mem0 or honcho or openviking"`（DeerFlow 记忆相关套件，`upstream/main` 基点） | **3331 passed, 63 skipped, 45106 deselected**。与改动前的基线完全一致，符合「核心零改动」 |
+| 7 | `ruff check` 和 `ruff format --check`，openJiuwen 配置（ruff 0.17.7），检查适配器和测试 | All checks passed；7 files already formatted |
+| 8 | `ruff check` 和 `ruff format --check`，DeerFlow 配置（ruff 0.15.12），检查 `proto/` 和适配器 | All checks passed |
+
+**未运行**：DeerFlow 的 `make test` 全量和 `make test-blocking-io`。理由是核心代码零改动，只跑了记忆相关子集（第 6 行）。
+
+### 7.2 RED → GREEN 记录（如实记录，包括失误）
+
+| 阶段 | 结果 | 说明 |
+|---|---|---|
+| RED 第 1 轮：新增的加固测试对照加固前的代码 | 13 failed, 52 passed, 1 skipped | `test_timed_out_capture_is_not_resent` **空跑通过**：写入沿用 10 秒默认超时，测试中 1 秒的延迟没有触发超时 |
+| 修复：每次请求都显式传 timeout | —— | 只改了超时传递 |
+| RED 第 2 轮 | **14 failed, 51 passed, 1 skipped** | 失败的是：召回条目隔离（一坏 / 多坏 / 全坏）、消息隔离（一坏 / 多坏）、超时写入不重发、401/403、409 终态、5 个日志去重用例 |
+| GREEN（加固后） | **65 passed, 1 skipped** | |
+| 第一次去掉防护实验 | 16 处中 **14 处**被抓住，**2 处没有被抓住** | 没抓住的是工具调用过滤和 409 终态，见 7.3 |
+| 补两个测试后 GREEN | **68 passed, 1 skipped**（交叉环境 69 passed） | |
+| 第二次去掉防护实验 | **16/16 全部被抓住** | 见下表 |
+
+### 7.3 去掉防护实验（`proto/redgreen/guard_removal.py`）
+
+每次对 `manager.py` 做一处文本替换，去掉一处防护，再跑适配器测试，跑完后还原（还原后 sha256 校验 OK）。
+第一次实验中有两处防护被去掉后仍然全部通过：
+
+- 「保留带工具调用的 AI 消息」：原有测试数据里每个工具调用后面都跟着最终回答，去掉过滤结果也一样。为此新增 `test_tool_call_intent_is_never_the_captured_answer`，参数化 tool_calls、空调用列表、function_call 三种情况。
+- 「409 不再是终态」：被改成 `rejected` 后同样是终态，测试区分不出来。为此在 `test_capture_conflict_is_final` 中增加断言，要求告警里写明故障类为 `conflict`。
+
+第二次实验（最终测试集）的结果：
+
+| guard removed | tests failed | first failing tests |
+|---|---|---|
+| no marker neutralization | 1 failed, 67 passed, 1 skipped in 29.54s | test_recalled_markers_are_neutralized |
+| no owner check | 1 failed, 67 passed, 1 skipped in 29.53s | test_other_deerflow_users_are_rejected_before_any_call |
+| tool-call AI messages kept | 3 failed, 65 passed, 1 skipped in 29.50s | test_tool_call_intent_is_never_the_captured_answer[empty-call-list], test_tool_call_intent_is_never_the_captured_answer[function_call], test_tool_call_intent_is_never_the_captured_answer[tool_calls] |
+| hidden human messages kept | 2 failed, 66 passed, 1 skipped in 29.47s | test_add_pairs_turns_and_registers_each_before_capture, test_hidden_human_message_kept_only_when_the_host_hook_says_so |
+| no seen-turn cache | 3 failed, 65 passed, 1 skipped in 29.69s | test_capture_conflict_is_final, test_resent_thread_is_not_captured_twice, test_timed_out_capture_is_not_resent |
+| recall item isolation removed | 3 failed, 65 passed, 1 skipped in 29.51s | test_malformed_recall_items_drop_only_themselves[all-bad], test_malformed_recall_items_drop_only_themselves[one-bad], test_malformed_recall_items_drop_only_themselves[several-bad] |
+| message isolation removed | 2 failed, 66 passed, 1 skipped in 29.42s | test_unconvertible_messages_are_skipped_not_the_capture[one-bad], test_unconvertible_messages_are_skipped_not_the_capture[several-bad] |
+| injection budget removed | 2 failed, 66 passed, 1 skipped in 29.44s | test_injection_budget_drops_whole_items, test_oversize_recall_is_cut_to_whole_items_within_budget |
+| recall fails closed | 13 failed, 55 passed, 1 skipped in 28.46s | test_a_different_failure_class_warns, test_empty_recall_view_shapes_give_empty_context, test_malformed_json_degrades ... |
+| timed-out capture re-offered | 1 failed, 67 passed, 1 skipped in 29.66s | test_timed_out_capture_is_not_resent |
+| 409 not final | 1 failed, 67 passed, 1 skipped in 29.47s | test_capture_conflict_is_final |
+| token not re-read after 401/403 | 2 failed, 66 passed, 1 skipped in 29.42s | test_revoked_token_degrades_and_rereads_the_install[401], test_revoked_token_degrades_and_rereads_the_install[403] |
+| timeout retried like a refusal | 2 failed, 66 passed, 1 skipped in 29.80s | test_recall_timeout_returns_empty_without_retry, test_timed_out_capture_is_not_resent |
+| no log dedup | 5 failed, 63 passed, 1 skipped in 29.41s | test_a_different_failure_class_warns, test_an_endpoint_failure_survives_other_endpoints_succeeding, test_same_failure_warns_once_then_logs_at_debug ... |
+| no re-arm on success | 1 failed, 67 passed, 1 skipped in 29.40s | test_success_rearms_the_warning |
+| service states owned per endpoint | 1 failed, 67 passed, 1 skipped in 29.40s | test_service_down_across_endpoints_is_one_state |
+
+### 7.4 没有验证的内容
+
+- 真实 LLM 和真实向量模型下的抽取与召回质量：端到端使用本地离线配置（echo LLM、hashing 向量、keyword 抽取）。
+- 真实 Gateway 进程、nginx 和前端：端到端在 Python 进程内直接调用 DeerFlow 组件。
+- `jiuwen-memory connect deerflow` 命令：注册表中没有条目，端到端只在进程内临时登记。
+- MCP 桥、`trace` 的返回内容（本次为空）、`with_trajectory`、管理令牌下的 `audit`、Windows。
+- 上游 PR 8400 和 8613 合入后的实际行为：只做了静态比对。
+- openJiuwen 侧与宿主注册表相关的 PR：没有检查，原因见 §9。
 
 ## 8. 工程反思（Engineering Reflection）
 
