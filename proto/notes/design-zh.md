@@ -175,7 +175,7 @@ DeerFlow 仓库：**核心代码零改动**，只新增 `proto/` 目录。
 GitHub API 在本会话只能访问 `shealyn010/deer-flow`，因此改用 git 读取上游公开的 `refs/pull/*`，只读不写。
 
 - **DeerFlow**：
-  - `git ls-remote upstream 'refs/pull/*'` 中**不存在 `refs/pull/9173/*`**。9173 可能是 issue 编号而不是 PR，因此「#9173（Synap）」**未能核实**。
+  - **#9173（Synap）是 DeerFlow 的 issue，不是 PR**。这一点来自协作会话的说明。本会话能独立确认的只有一点：`git ls-remote upstream 'refs/pull/*'` 中没有 `refs/pull/9173/*`，与「不是 PR」一致。issue 正文无法通过 API 读取，**内容未核实**。因为它不是 PR，所以不存在可以比对的代码改动。
   - 有 483 个 `refs/pull/*/merge`。merge ref 通常对应未关闭的 PR，但旧 ref 可能残留，所以这里**不能据此断言 PR 仍然开放**。
   - 对这些 ref 计算 `git diff --name-only <merge>^1 <merge>`，其中 23 个触及记忆契约相关路径，6 个触及 `agents/memory/manager.py`：4732、4885、5125、8400、8613、8624。
   - 与本适配器相关的两个：
